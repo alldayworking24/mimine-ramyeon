@@ -22,3 +22,5 @@ const csv=run('monthlyCsv()');assert.match(csv,/대금 납부/);assert.match(csv
 run("monthView.month='2026-02'");assert.equal(run('monthReviewData().dates.length'),28);assert.equal((run('monthlyCalendarPanel()').match(/class="calendar-cell/g)||[]).length,28);
 const weekly=plain(run("monthlyWeekdayStats('2026-11')"));assert.equal(weekly.find(r=>r.label==='월').count,1);assert.equal(weekly.find(r=>r.label==='월').avg,0);
 console.log('Monthly workbench: month bounds, missing/zero/future, elapsed comparison clamp, scheduled/transfer cost exclusions, duplicates, calendar and CSV passed.');
+
+assert.match(run('monthlySummaryPanel()'),/class="monthly-sales-entry" data-action="today-sale"/);

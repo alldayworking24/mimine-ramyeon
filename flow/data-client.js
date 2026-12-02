@@ -17,7 +17,7 @@ function createMimineProductionBridge(db,{bankRequest}={}){
   const session=await check();
   const today=kst(),start=(Number(today.slice(0,4))-4)+'-01-01';
   const results=await Promise.all([
-   finance?rows('sales','sale_date'):[],finance?rows('expenses','expense_date'):[],stock?rows('products'):[],stock?rows('product_categories'):[],stock?rows('product_purchase_batches'):[],
+   finance?rows('sales','sale_date','id,sale_date,amount,memo,payment_method_name'):[],finance?rows('expenses','expense_date','id,expense_date,amount,category,vendor,memo'):[],stock?rows('products'):[],stock?rows('product_categories'):[],stock?rows('product_purchase_batches'):[],
    stock?rows('mimine_stock_documents','created_at','id,document_type,purchase_date,supplier,total,item_subtotal,items,fingerprint,expense_id,created_at').then(data=>({data})).catch(error=>({data:[],error:error.message})):{data:[]},
    bankScope?bankApi({action:'list',start,end:today,summaryOnly:true},session).then(data=>({data})).catch(error=>({data:{},error:error.message})):{data:{}},
    stock?rows('product_images').then(data=>({data})).catch(error=>({data:[],error:error.message})):{data:[]},
@@ -80,7 +80,7 @@ function createMimineProductionBridge(db,{bankRequest}={}){
    const {date,amount,note}=payload;
    let {settlement}=payload;
    if(payload.verifySettlement){
-    const bank=await bankApi({action:'list',start:date,end:date},session);
+    const bank=await bankApi({action:'saleRead',saleDate:date},session);
     const old=bank.settlements?.find(s=>s.sale_date===date);
     if(old&&!settlement){
      const cash=Number(old.cash_amount),other=Number(old.other_amount),fee=Number(old.fee_amount);
@@ -131,7 +131,7 @@ function createMimineProductionBridge(db,{bankRequest}={}){
   const data=await r.json();if(!r.ok)throw new Error(data.error||'통장 연결에 실패했습니다.');return data;
  }
  return {launch,isDemo:false,today:kst,snapshot,invoke,
- saleSettlement:async date=>{const session=await check();return bankApi({action:'list',start:date,end:date},session);},
+ saleSettlement:async date=>{const session=await check();return bankApi({action:'saleRead',saleDate:date},session);},
  receipt:async id=>{await check();const {data,error}=await db.from('mimine_stock_documents').select('image_data,raw_text').eq('id',id).abortSignal(AbortSignal.timeout(15000)).maybeSingle();if(error||!data)throw new Error(error?.message||'영수증을 찾지 못했어요.');return data;},
  legacy:(panel='more')=>{const url=new URL('legacy/index.html',location.href);url.hash='panel='+encodeURIComponent(panel);location.assign(url.href);},
  logout:async()=>{const{error}=await db.auth.signOut();if(error)throw new Error(error.message);location.replace(new URL('index.html',location.href).href);}};

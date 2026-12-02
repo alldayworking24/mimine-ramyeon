@@ -10,7 +10,7 @@ vm.runInContext(analytics.slice(0,analytics.indexOf('renderToday=()=>')),c);
 vm.runInContext(interactions.slice(0,interactions.indexOf('const bankBeforeExclusion=')),c);
 const run=s=>vm.runInContext(s,c);
 run("view.date='2026-10-01';flow.start='2026-10-01';flow.end='2026-10-31'");
-for(const name of ['renderLedger','flowChart','comparePanel','forecastPanel','dailyTable'])assert.match(run(name+'()'),/data-action="today-sale"/,name+' revenue must open today');
+for(const name of ['renderLedger','comparePanel','forecastPanel'])assert.match(run(name+'()'),/data-action="today-sale"/,name+' revenue must open today');
 for(const name of ['renderLedger','flowChart','comparePanel'])assert.match(run(name+'()'),/data-action="today-expense"/,name+' costs must open today expense');
 assert.doesNotMatch(run('renderProducts()'),/data-action="today-sale"/,'Product selling prices must remain product controls');
 assert.doesNotMatch(run('renderBank()'),/class="deposit-total-grid"[\s\S]*data-action="today-sale"/,'Bank deposit totals must not become revenue');
@@ -67,3 +67,9 @@ assert.doesNotMatch(body,/name="date"[^>]*max=/);
 run("openEntry('sale','','2026-11-03')");
 assert.match(body,/name="date"[^>]*max="2026-11-03"/);
 run('openRange()');assert.doesNotMatch(body,/max=/);
+
+for(const name of ['flowChart','dailyTable'])assert.match(run(name+'()'),/data-action="flow-edit"[^>]*data-date="2026-/,name+' must edit its displayed date');
+vm.runInContext(analytics.slice(analytics.indexOf('const previousAction=action;'),analytics.indexOf('const previousSubmitForm=')),c);
+c.openEntry=(...args)=>{opened=args;};
+for(const date of ['2026-10-01','2026-10-31']){run(`action({dataset:{action:'flow-edit',type:'sale',date:'${date}'}})`);assert.deepEqual(opened,['sale','',date]);}
+assert.equal(run('view.page'),'today','Fresh entry defaults to home');

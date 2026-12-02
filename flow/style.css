@@ -330,3 +330,5 @@ body:has(.monthly-workbench) .topbar .mobile-brand{gap:9px}
 body:has(.monthly-workbench) .topbar .mobile-brand img{box-sizing:content-box;display:block;background:#fff;padding:4px;border-radius:10px;flex-shrink:0;object-fit:contain}
 
 .monthly-summary-grid .monthly-paid-cost{color:var(--red)}
+
+.monthly-sales-entry{display:flex;flex-direction:column;align-items:flex-start;width:100%;height:100%;padding:0;text-align:left}.monthly-sales-entry>span{font-size:11px;color:var(--green);margin-top:6px}

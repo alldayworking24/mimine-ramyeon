@@ -19,7 +19,7 @@ for(const [protocol,search] of [['file:',''],['content:',''],['content:','?previ
  let calls=0;const elements=new Map();
  const c={URL,URLSearchParams,console,location:{protocol,search,hash:'',href:'https://example.test/'},
  document:{getElementById(id){if(!elements.has(id))elements.set(id,{});return elements.get(id);}},
- authStub:async()=>{calls++;return{isDemo:false};}};
+ authStub:async()=>{calls++;return{isDemo:false,snapshot:async()=>{calls.finance++;return{sales:[],expenses:[]};}};}};
  c.window=c;Object.defineProperty(c,'parent',{get(){throw Error('Operational page must not inspect its parent');}});
  vm.createContext(c);await vm.runInContext(prefix.replace('await createMimineAuthenticatedBridge()','await authStub()'),c);
  assert.equal(calls,1,protocol+search);assert.equal(c.selected.isDemo,false);
@@ -44,12 +44,12 @@ console.log('Root entry: production always authenticates; URL/parent demo bypass
 const authSource=await read('flow/auth.js');
 const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
 function harness({protocol='https:',session={user:{id:'fixture'}},user={id:'fixture'},active=true,verifyError=null,profileError=null,profile=null}={}){
- const elements=new Map(),calls={session:0,user:0,profile:0,bridge:0,locked:0},events={};
+ const elements=new Map(),calls={session:0,user:0,profile:0,bridge:0,finance:0,locked:0},events={};
  const node=id=>{if(!elements.has(id))elements.set(id,{hidden:false,textContent:'',disabled:false,elements:{email:{value:'fixture@example.test'},password:{value:'fixture'}},addEventListener(type,fn){events[id+':'+type]=fn;},replaceChildren(){calls.locked++;}});return elements.get(id);};
  const classes=new Set(['auth-loading']);
  const c={URL,URLSearchParams,setTimeout,location:{protocol,href:protocol==='https:'?'https://example.test/':'content://media/external/file/123',search:'',hash:'',replace(url){events.redirect=url;}},
  document:{getElementById:node,body:{classList:{add:n=>classes.add(n)}}},
- createMimineProductionBridge(){calls.bridge++;return{isDemo:false};}};
+ createMimineProductionBridge(){calls.bridge++;return{isDemo:false,snapshot:async()=>{calls.finance++;return{sales:[],expenses:[]};}};}};
  const client={auth:{
  getSession:async()=>{calls.session++;return{data:{session}}},
  getUser:async()=>{calls.user++;return{data:{user},error:verifyError}},
@@ -70,10 +70,11 @@ for(const test of [
  {name:'missing user',user:null,ok:false},
  {name:'profile failure',profileError:new Error('Profile failed'),ok:false}
 ]){
- const h=harness(test);await tick();assert.equal(h.calls.bridge,test.ok?1:0,test.name);
+ const h=harness(test);await tick();assert.equal(h.calls.bridge,test.name==='no session'?0:1,test.name);
+ let exposed=false;h.promise.then(()=>exposed=true);await tick();assert.equal(exposed,test.ok,test.name+' access gate');
  if(!test.ok)assert.equal(h.node('auth-submit').disabled,false,test.name);
  if(test.name==='approved'){
-  assert.equal((await h.promise).isDemo,false);h.events.auth('SIGNED_OUT',null);
+  const bridge=await h.promise;assert.equal(bridge.isDemo,false);await bridge.snapshot({scope:'finance'});assert.equal(h.calls.finance,1,'Bootstrap consumes the authorization-time read without a second request');h.events.auth('SIGNED_OUT',null);
   assert.equal(h.calls.locked,2);assert.ok(h.classes.has('auth-loading'));
   assert.equal(h.events.redirect,'https://example.test/index.html');
  }
@@ -86,8 +87,9 @@ for(const protocol of ['file:','content:','about:']){
 }
 {
  let finish;const h=harness({profile:()=>new Promise(r=>{finish=r;})});await tick();
+ assert.equal(h.calls.finance,1,'Finance starts while authorization is still pending');
  h.events.auth('SIGNED_OUT',null);finish({data:{is_active:true}});await tick();
- assert.equal(h.calls.bridge,0,'Signing out during verification must cancel opening');
+ let exposed=false;h.promise.then(()=>exposed=true);await tick();assert.equal(exposed,false,'Signing out during verification must cancel opening');
 }
 {
  const h=harness();await tick();h.events.auth('SIGNED_IN',{user:{id:'other-user'}});

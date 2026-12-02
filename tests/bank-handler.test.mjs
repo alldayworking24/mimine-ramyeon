@@ -72,3 +72,18 @@ console.log('Fast bank list: parallel DB reads, no match computation, complete a
  assert.equal((await hidden(req({action:'exclude',eventId:data.requestId,excluded:false}))).status,409);
 }
 console.log('Bank recovery: manual input validation/KST, hide RPC and hidden-exclusion guard passed.');
+
+// Entry metadata needs only the selected day's settlement and links, never SMS/history/preview.
+{
+ const requests=[];const fast=createHandler({env,fetcher:async(url,options)=>{requests.push(url);return fetcher(url,options);}});
+ const response=await fast(req({action:'saleRead',saleDate:'2026-11-18'}));assert.equal(response.status,200);
+ const data=await response.json();assert.ok(Array.isArray(data.settlements));assert.ok(Array.isArray(data.allocations));
+ assert.equal(requests.length,5);
+ const selectedReadCount=requests.length;requests.length=0;
+ await fast(req({action:'list',start:'2026-11-18',end:'2026-11-18'}));
+ assert.ok(requests.length>selectedReadCount);console.log('Entry query requests:',selectedReadCount,'vs previous full list:',requests.length);requests.length=0;
+ assert.ok(!requests.some(url=>/adw_sms|mimine_payer|mimine_bank_audit|auto_match|classifications/.test(url)));
+ assert.equal((await fast(req({action:'saleRead',saleDate:'2026-02-30'}))).status,400);
+ active=false;assert.equal((await fast(req({action:'saleRead',saleDate:'2026-11-18'}))).status,403);active=true;
+ hasAccess=false;assert.equal((await fast(req({action:'saleRead',saleDate:'2026-11-18'}))).status,403);hasAccess=true;
+}

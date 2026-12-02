@@ -10,7 +10,7 @@ const app=await read('flow/app.js');vm.runInContext(app.slice(0,app.indexOf("doc
 const analytics=await read('flow/analytics.js');vm.runInContext(analytics.slice(0,analytics.indexOf('renderToday=()=>')),c);
 const interactions=await read('flow/interactions.js');vm.runInContext(interactions.slice(0,interactions.indexOf('const bankBeforeExclusion=')),c);
 vm.runInContext("flow.start='2026-11-01';flow.end='2026-11-03';for(const[d,a,p]of[['2026-11-03',1600,48300],['2026-11-02',47500,42700],['2026-11-01',55600,55600]]){db.sales.find(s=>s.date===d).amount=a;db.sales.find(s=>s.date===shiftedYear(d)).amount=p;}",c);
-const moneyText=html=>html.replace(/<svg[^>]*class="revenue-edit-cue"[\s\S]*?<\/svg>/g,'').replace(/<button[^>]*data-action="today-sale"[^>]*>([\s\S]*?)<\/button>/g,'$1');
+const moneyText=html=>html.replace(/<svg[^>]*class="revenue-edit-cue"[\s\S]*?<\/svg>/g,'').replace(/<button[^>]*data-action="(?:today-sale|flow-edit)"[^>]*>([\s\S]*?)<\/button>/g,'$1');
 const table=moneyText(vm.runInContext('dailyTable()',c));
 assert.match(table,/<th class="metric-previous">작년 매출<\/th><th class="metric-sales">일매출<\/th>/);
 assert.match(table,/<td class="metric-previous previous-money">48,300<\/td><td class="metric-sales">1,600<\/td><td class="metric-balance change-down"><strong>-46,700/);

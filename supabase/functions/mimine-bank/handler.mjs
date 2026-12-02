@@ -14,13 +14,26 @@ export function createHandler({env,fetcher=fetch}={}){return async req=>{
  try{
  const auth=await fetcher(MAIN+'/auth/v1/user',{headers:{apikey:MAIN_PUBLIC,Authorization:jwt},signal:AbortSignal.timeout(10000)});
  if(!auth.ok)return reply({error:'로그인이 만료되었습니다.'},401);const user=await auth.json();
- const profiles=await call(MAIN+'/rest/v1/app_users?user_id=eq.'+encodeURIComponent(user.id)+'&select=is_active',{headers:{apikey:MAIN_PUBLIC,Authorization:jwt}});
+ const email=String(user.email||'').toLowerCase();
+ const [profiles,access]=await Promise.all([
+  call(MAIN+'/rest/v1/app_users?user_id=eq.'+encodeURIComponent(user.id)+'&select=is_active',{headers:{apikey:MAIN_PUBLIC,Authorization:jwt}}),
+  db('mimine_bank_access?email=eq.'+encodeURIComponent(email)+'&select=adw_user_id')
+ ]);
  if(!profiles?.[0]?.is_active)return reply({error:'사용 권한이 없습니다.'},403);
- const email=String(user.email||'').toLowerCase();const access=await db('mimine_bank_access?email=eq.'+encodeURIComponent(email)+'&select=adw_user_id');
  if(!access?.length)return reply({error:'공용 통장은 소유자 권한이 있는 계정에서만 볼 수 있습니다.'},403);
  const raw=await req.text();if(new TextEncoder().encode(raw).length>16384)return reply({error:'요청이 너무 큽니다.'},413);let b;try{b=JSON.parse(raw)}catch{return reply({error:'JSON 요청이 필요합니다.'},400)};
  const audit=async(action,detail)=>db('mimine_bank_audit',{method:'POST',body:{actor:email,action,detail}});
  switch(b.action){
+ case 'saleRead':{
+ if(!date(b.saleDate))return reply({error:'매출 날짜를 확인해 주세요.'},400);
+ const readAllocations=async()=>{const all=[];for(let offset=0;offset<100000;offset+=1000){const rows=await db('mimine_bank_allocations?select=event_id,sale_date,amount&sale_date=eq.'+b.saleDate+'&order=event_id&limit=1000&offset='+offset);all.push(...rows);if(rows.length<1000)return all;}throw new Error('입금 연결 조회 한도를 초과했습니다.');};
+ const [settlements,allocations]=await Promise.all([
+  db('mimine_settlements?select=sale_date,card_amount,cash_amount,other_amount,fee_amount,due_date&sale_date=eq.'+b.saleDate),
+  readAllocations()
+ ]);
+ return reply({settlements,allocations});
+ }
+
  case 'list':{
  if(!date(b.start)||!date(b.end)||b.start>b.end||Date.parse(b.end)-Date.parse(b.start)>366*86400000*5)return reply({error:'조회 기간은 최대 5년입니다.'},400);
  let truncated=false;const pages=async(path)=>{let all=[];for(let offset=0;offset<20000;offset+=1000){const rows=await db(path+'&limit=1000&offset='+offset);all.push(...rows);if(rows.length<1000)return all}truncated=true;return all};

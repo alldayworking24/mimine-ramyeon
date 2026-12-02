@@ -32,6 +32,9 @@ async function createMimineAuthenticatedBridge(){
    try{
     const candidate=session.user;
     if(!candidate?.id||candidate.is_anonymous)throw new Error('유효한 계정으로 다시 로그인해 주세요.');
+    const bridge=createMimineProductionBridge(client);
+    // Start ledger reads during authorization, but never reveal them before access is verified.
+    const initialFinance=bridge.snapshot({scope:'finance'}).then(data=>({data}),error=>({error}));
     const [verified,{data,error}]=await Promise.all([
      client.auth.getUser(),
      client.from('app_users').select('is_active').eq('user_id',candidate.id).maybeSingle()
@@ -42,7 +45,9 @@ async function createMimineAuthenticatedBridge(){
     if(error)throw error;if(!data?.is_active)throw new Error('사용 승인이 필요한 계정입니다. 기존 계정 상태를 확인해 주세요.');
     if(startedRevision!==revision)return;
     opened=true;activeUserId=user.id;message.textContent='매장 데이터를 불러오고 있어요.';
-    resolve(createMimineProductionBridge(client));
+    const snapshot=bridge.snapshot;let firstFinance=true;
+    bridge.snapshot=async(options={})=>{if(firstFinance&&options.scope==='finance'){firstFinance=false;const result=await initialFinance;if(result.error)throw result.error;return result.data;}return snapshot(options);};
+    resolve(bridge);
    }catch(error){message.textContent=error.message||'사용 권한을 확인하지 못했습니다.';}
    finally{checking=false;if(!opened)button.disabled=false;}
   }
